@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>System EQ</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500&display=swap');
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#080810;
+  --s1:#0f0f1a;
+  --s2:#16162a;
+  --s3:#1e1e32;
+  --border:rgba(120,120,220,0.12);
+  --border2:rgba(120,120,220,0.22);
+  --accent:#6c63ff;
+  --accent-dim:rgba(108,99,255,0.15);
+  --green:#23d18b;
+  --amber:#ffb347;
+  --red:#ff5f5f;
+  --text:#e8e8f8;
+  --muted:#6060a0;
+  --mono:'IBM Plex Mono',monospace;
+  --sans:'IBM Plex Sans',sans-serif;
+}
+
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh}
+
+/* scanlines */
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.08) 2px,rgba(0,0,0,0.08) 4px);
+}
+
+main{position:relative;z-index:1;max-width:1000px;margin:0 auto;padding:1.5rem 1.5rem 4rem}
+
+/* ── Header ── */
+header{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:1.5rem;padding-bottom:1rem;
+  border-bottom:1px solid var(--border);
+}
+
+.logo{display:flex;align-items:center;gap:10px}
+
+.logo-mark{
+  font-family:var(--mono);font-size:1.3rem;font-weight:600;
+  color:var(--accent);letter-spacing:-0.04em;
+}
+
+.logo-sub{font-family:var(--mono);font-size:0.6rem;color:var(--muted);margin-top:1px;letter-spacing:0.12em}
+
+.hdr-right{display:flex;align-items:center;gap:8px}
+
+.pill{
+  font-family:var(--mono);font-size:0.6rem;letter-spacing:0.1em;
+  padding:4px 10px;border-radius:20px;border:1px solid var(--border2);
+  color:var(--muted);cursor:pointer;transition:all .2s;background:transparent;
+}
+.pill:hover{border-color:var(--accent);color:var(--text)}
+.pill.active{background:var(--amber);border-color:var(--amber);color:#000}
+.pill.danger:hover{border-color:var(--red);color:var(--red)}
+
+/* ── Setup banner ── */
+#setup-banner{
+  background:var(--s1);border:1px solid var(--amber);
+  border-radius:10px;padding:1rem 1.25rem;margin-bottom:1.25rem;
+  display:none;
+}
+#setup-banner.show{display:block}
+
+.setup-title{font-family:var(--mono);font-size:0.7rem;color:var(--amber);letter-spacing:0.1em;margin-bottom:.75rem}
+.setup-steps{list-style:none;display:flex;flex-direction:column;gap:.4rem}
+.setup-steps li{font-size:.82rem;color:var(--text);display:flex;gap:.6rem;align-items:flex-start;line-height:1.5}
+.step-num{
+  font-family:var(--mono);font-size:.65rem;color:var(--accent);
+  background:var(--accent-dim);border-radius:4px;padding:1px 5px;flex-shrink:0;margin-top:2px
+}
+.setup-steps a{color:var(--accent);text-decoration:none}
+.setup-steps a:hover{text-decoration:underline}
+
+/* ── Error banner ── */
+#err-banner{
+  background:rgba(255,95,95,0.08);border:1px solid var(--red);
+  border-radius:10px;padding:.75rem 1.25rem;margin-bottom:1.25rem;
+  display:none;font-family:var(--mono);font-size:.7rem;color:var(--red);line-height:1.6;
+}
+#err-banner.show{display:block}
+
+/* ── Device row ── */
+.device-row{
+  display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end;
+  background:var(--s1);border:1px solid var(--border);border-radius:10px;
+  padding:.9rem 1.1rem;margin-bottom:1.25rem;
+}
+
+.dev-field label{font-family:var(--mono);font-size:.6rem;color:var(--muted);letter-spacing:.1em;display:block;margin-bottom:.4rem}
+
+select{
+  width:100%;background:var(--s2);color:var(--text);
+  border:1px solid var(--border2);border-radius:6px;
+  font-family:var(--mono);font-size:.72rem;padding:7px 10px;
+  outline:none;cursor:pointer;transition:border-color .2s;
+  appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%236060a0'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 10px center;
+  padding-right:28px;
+}
+select:focus{border-color:var(--accent)}
+
+.apply-btn{
+  background:var(--accent);color:white;border:none;
+  font-family:var(--mono);font-size:.65rem;letter-spacing:.08em;
+  padding:8px 16px;border-radius:6px;cursor:pointer;white-space:nowrap;
+  transition:opacity .2s;align-self:end;
+}
+.apply-btn:hover{opacity:.85}
+
+/* ── VU Meter ── */
+.vu-row{
+  display:flex;align-items:center;gap:12px;
+  background:var(--s1);border:1px solid var(--border);
+  border-radius:10px;padding:.8rem 1.1rem;margin-bottom:1.25rem;
+}
+
+.vu-ch{font-family:var(--mono);font-size:.6rem;color:var(--muted);letter-spacing:.08em;width:14px;text-align:center}
+
+.vu-bars{flex:1;display:flex;flex-direction:column;gap:5px}
+
+.vu-track{
+  height:9px;background:var(--s3);border-radius:3px;overflow:hidden;
+  position:relative;
+}
+
+.vu-fill{
+  height:100%;width:0%;border-radius:3px;
+  transition:width .04s linear;
+  background:linear-gradient(90deg,var(--green) 0%,var(--green) 65%,var(--amber) 82%,var(--red) 100%);
+}
+
+.vu-stats{display:flex;gap:1.5rem}
+
+.stat{text-align:right}
+.stat-val{font-family:var(--mono);font-size:.95rem;font-weight:600;display:block;color:var(--text)}
+.stat-lbl{font-family:var(--mono);font-size:.55rem;color:var(--muted);letter-spacing:.1em}
+
+/* ── EQ Panel ── */
+.eq-panel{
+  background:var(--s1);border:1px solid var(--border);
+  border-radius:10px;padding:1.25rem;margin-bottom:1.25rem;
+}
+
+.curve-wrap{
+  width:100%;height:150px;border-radius:7px;overflow:hidden;
+  background:var(--s2);border:1px solid var(--border);margin-bottom:1.25rem;
+  position:relative;
+}
+
+canvas#curve{width:100%;height:100%;display:block}
+
+.bands{
+  display:grid;grid-template-columns:repeat(10,1fr);gap:6px;align-items:end;
+}
+
+.band{display:flex;flex-direction:column;align-items:center;gap:4px}
+
+.readout{
+  font-family:var(--mono);font-size:.58rem;height:13px;
+  color:var(--muted);transition:color .2s;
+}
+.readout.pos{color:var(--green)}
+.readout.neg{color:var(--amber)}
+
+.sl-wrap{height:170px;display:flex;align-items:center;justify-content:center}
+
+input[type=range].vert{
+  -webkit-appearance:slider-vertical;
+  writing-mode:vertical-lr;direction:rtl;
+  width:22px;height:150px;cursor:pointer;
+  background:transparent;outline:none;
+}
+input[type=range].vert::-webkit-slider-runnable-track{
+  width:3px;background:var(--s3);border-radius:2px;border:1px solid var(--border2);
+}
+input[type=range].vert::-webkit-slider-thumb{
+  -webkit-appearance:none;
+  width:16px;height:16px;border-radius:50%;
+  background:var(--accent);border:2px solid rgba(255,255,255,0.15);
+  margin-left:-7px;transition:transform .1s;
+}
+input[type=range].vert::-webkit-slider-thumb:hover{transform:scale(1.25)}
+input[type=range].vert:active::-webkit-slider-thumb{transform:scale(1.1)}
+
+.bl{font-family:var(--mono);font-size:.52rem;color:var(--muted);text-align:center;line-height:1.3}
+
+/* ── Bottom row ── */
+.bottom{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+
+.card{
+  background:var(--s1);border:1px solid var(--border);
+  border-radius:10px;padding:1rem 1.2rem;
+}
+.card-title{font-family:var(--mono);font-size:.6rem;color:var(--muted);letter-spacing:.12em;margin-bottom:.9rem}
+
+.vol-row{display:flex;align-items:center;gap:10px}
+
+input[type=range].horiz{
+  flex:1;height:3px;-webkit-appearance:none;appearance:none;
+  background:var(--s3);border-radius:2px;outline:none;cursor:pointer;
+  border:1px solid var(--border2);
+}
+input[type=range].horiz::-webkit-slider-thumb{
+  -webkit-appearance:none;width:16px;height:16px;border-radius:50%;
+  background:var(--accent);border:2px solid rgba(255,255,255,0.15);
+  transition:transform .1s;
+}
+input[type=range].horiz:hover::-webkit-slider-thumb{transform:scale(1.2)}
+
+.vol-val{font-family:var(--mono);font-size:.8rem;min-width:38px;text-align:right}
+
+.presets{display:flex;flex-wrap:wrap;gap:5px}
+
+.pbtn{
+  font-family:var(--mono);font-size:.6rem;letter-spacing:.05em;
+  padding:4px 9px;border-radius:5px;cursor:pointer;transition:all .15s;
+  background:var(--s2);border:1px solid var(--border2);color:var(--muted);
+}
+.pbtn:hover{border-color:var(--accent);color:var(--text);background:var(--accent-dim)}
+.pbtn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* ── Overlay ── */
+#overlay{
+  position:fixed;inset:0;z-index:200;
+  background:rgba(8,8,16,0.9);
+  display:flex;align-items:center;justify-content:center;
+  backdrop-filter:blur(6px);
+}
+
+.ob{text-align:center;max-width:340px}
+
+.spinner{
+  width:32px;height:32px;border:2px solid var(--border2);
+  border-top-color:var(--accent);border-radius:50%;
+  animation:spin .7s linear infinite;margin:0 auto 1rem;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.ot{font-family:var(--mono);font-size:.8rem;color:var(--muted);margin-bottom:.4rem}
+.oh{font-size:.72rem;color:var(--muted);opacity:.6}
+</style>
+</head>
+<body>
+
+<div id="overlay">
+  <div class="ob">
+    <div class="spinner"></div>
+    <p class="ot">connecting to eq engine…</p>
+    <p class="oh">run eq_windows.py first</p>
+  </div>
+</div>
+
+<main>
+  <header>
+    <div class="logo">
+      <div>
+        <div class="logo-mark">SYS/EQ</div>
+        <div class="logo-sub">WINDOWS SYSTEM-WIDE</div>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <div class="stat" style="margin-right:8px">
+        <span class="stat-val" id="latency-val" style="font-size:.8rem">—</span>
+        <span class="stat-lbl">LATENCY</span>
+      </div>
+      <button class="pill" id="bypass-btn" onclick="toggleBypass()">BYPASS</button>
+      <button class="pill danger" onclick="resetAll()">RESET</button>
+    </div>
+  </header>
+
+  <!-- Setup guide (shown when no CABLE device found) -->
+  <div id="setup-banner">
+    <div class="setup-title">⚡ ONE-TIME SETUP REQUIRED</div>
+    <ul class="setup-steps">
+      <li><span class="step-num">1</span>Download &amp; install <a href="https://vb-audio.com/Cable/" target="_blank">VB-Cable</a> (free virtual audio cable)</li>
+      <li><span class="step-num">2</span>Right-click the speaker icon in your taskbar → <strong>Sound settings</strong></li>
+      <li><span class="step-num">3</span>Set your output device to <strong>CABLE Input (VB-Audio Virtual Cable)</strong></li>
+      <li><span class="step-num">4</span>Come back here, pick your real speakers as <strong>Output</strong> below, hit Apply</li>
+      <li><span class="step-num">5</span>All system audio now flows through the EQ ✓</li>
+    </ul>
+  </div>
+
+  <!-- Error display -->
+  <div id="err-banner"></div>
+
+  <!-- Device picker -->
+  <div class="device-row">
+    <div class="dev-field">
+      <label>INPUT</label>
+      <select id="sel-in">
+        <option value="">— select —</option>
+      </select>
+    </div>
+    <div class="dev-field">
+      <label>OUTPUT — must match same [---] as input</label>
+      <select id="sel-out">
+        <option value="">— select —</option>
+      </select>
+    </div>
+    <button class="apply-btn" onclick="applyDevices()">APPLY</button>
+  </div>
+
+  <!-- VU meters -->
+  <div class="vu-row">
+    <span class="vu-ch">L</span>
+    <div class="vu-bars">
+      <div class="vu-track"><div class="vu-fill" id="vu-l"></div></div>
+      <div class="vu-track"><div class="vu-fill" id="vu-r"></div></div>
+    </div>
+    <span class="vu-ch">R</span>
+    <div class="vu-stats">
+      <div class="stat">
+        <span class="stat-val" id="peak-val">—</span>
+        <span class="stat-lbl">PEAK dBFS</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- EQ -->
+  <div class="eq-panel">
+    <div class="curve-wrap"><canvas id="curve"></canvas></div>
+    <div class="bands" id="bands"></div>
+  </div>
+
+  <!-- Volume + Presets -->
+  <div class="bottom">
+    <div class="card">
+      <p class="card-title">MASTER VOLUME</p>
+      <div class="vol-row">
+        <input type="range" class="horiz" id="vol" min="0" max="200" value="100" step="1"
+               oninput="setVol(this.value)">
+        <span class="vol-val" id="vol-val">100%</span>
+      </div>
+    </div>
+    <div class="card">
+      <p class="card-title">PRESETS</p>
+      <div class="presets">
+        <button class="pbtn" onclick="preset('flat')">Flat</button>
+        <button class="pbtn" onclick="preset('bass')">Bass Boost</button>
+        <button class="pbtn" onclick="preset('vocal')">Vocal</button>
+        <button class="pbtn" onclick="preset('treble')">Treble Boost</button>
+        <button class="pbtn" onclick="preset('loudness')">Loudness</button>
+        <button class="pbtn" onclick="preset('classical')">Classical</button>
+        <button class="pbtn" onclick="preset('gaming')">Gaming</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const PRESETS = {
+  flat:      [0,0,0,0,0,0,0,0,0,0],
+  bass:      [9,7,5,3,1,0,0,0,0,0],
+  vocal:     [-3,-2,0,2,5,6,5,2,0,-2],
+  treble:    [0,0,0,0,0,1,3,5,7,9],
+  loudness:  [7,5,2,0,-1,-1,0,2,5,6],
+  classical: [-1,0,0,2,3,3,2,0,-1,-2],
+  gaming:    [5,3,1,0,-1,2,3,2,0,-1],
+};
+
+let ws=null, bands=[], gains=[], bypass=false, devices=[];
+
+function connect(){
+  ws=new WebSocket('ws://localhost:8766');
+  ws.onopen=()=>{ document.getElementById('overlay').style.display='none'; };
+  ws.onmessage=(e)=>{
+    const m=JSON.parse(e.data);
+    if(m.type==='init'){
+      bands=m.bands; gains=[...m.gains]; bypass=m.bypass;
+      devices=m.devices||[];
+      buildSliders();
+      buildDeviceSelects(m.input_dev, m.output_dev);
+      updateBypassBtn();
+      setVol(Math.round(m.volume*100),false);
+      checkSetup(m);
+      showError(m.error);
+    }
+    if(m.type==='vu'){
+      const l=Math.min(m.l*100,100), r=Math.min(m.r*100,100);
+      document.getElementById('vu-l').style.width=l+'%';
+      document.getElementById('vu-r').style.width=r+'%';
+      const pk=Math.max(m.l,m.r);
+      document.getElementById('peak-val').textContent=
+        pk>1e-6?(20*Math.log10(pk)).toFixed(1)+' dB':'—';
+      document.getElementById('latency-val').textContent=
+        m.latency>0?m.latency.toFixed(1)+' ms':'—';
+      if(m.error) showError(m.error);
+      drawCurve();
+    }
+  };
+  ws.onclose=()=>{
+    document.getElementById('overlay').style.display='flex';
+    setTimeout(connect,3000);
+  };
+}
+
+function send(o){ if(ws&&ws.readyState===1) ws.send(JSON.stringify(o)); }
+
+// ── Device selects ──
+function buildDeviceSelects(inDev, outDev){
+  const si=document.getElementById('sel-in');
+  const so=document.getElementById('sel-out');
+  si.innerHTML='<option value="">— none —</option>';
+  so.innerHTML='<option value="">— default —</option>';
+  devices.forEach(d=>{
+    const api=d.hostapi_name?(' ['+d.hostapi_name.slice(0,8)+']'):'';
+    if(d.inputs>0){
+      const label=(d.is_cable_out?'⚡ ':'')+d.name+api;
+      const o=new Option(label, d.index, false, d.index===inDev);
+      si.add(o);
+    }
+    if(d.outputs>0){
+      const label=d.name+api;
+      const o=new Option(label, d.index, false, d.index===outDev);
+      so.add(o);
+    }
+  });
+}
+
+function applyDevices(){
+  const i=document.getElementById('sel-in').value;
+  const o=document.getElementById('sel-out').value;
+  send({type:'set_devices',
+        input: i===''?null:parseInt(i),
+        output:o===''?null:parseInt(o)});
+}
+
+function checkSetup(m){
+  const hasCable=devices.some(d=>d.is_cable_out||d.is_cable_in);
+  document.getElementById('setup-banner').className=
+    'setup-banner'+(hasCable?'':' show');
+}
+
+function showError(msg){
+  const el=document.getElementById('err-banner');
+  if(msg){ el.textContent=msg; el.className='show'; }
+  else    { el.textContent=''; el.className=''; }
+}
+
+// ── Sliders ──
+function buildSliders(){
+  const g=document.getElementById('bands');
+  g.innerHTML='';
+  bands.forEach((name,i)=>{
+    const d=document.createElement('div');
+    d.className='band';
+    d.innerHTML=`
+      <span class="readout" id="ro${i}">0</span>
+      <div class="sl-wrap">
+        <input type="range" class="vert" id="sl${i}"
+               min="-18" max="18" step="0.5" value="${gains[i]}"
+               oninput="setGain(${i},parseFloat(this.value))">
+      </div>
+      <span class="bl">${name}</span>`;
+    g.appendChild(d);
+    updateRo(i,gains[i]);
+  });
+}
+
+function setGain(i,v){
+  gains[i]=v; updateRo(i,v);
+  send({type:'set_gain',band:i,gain:v});
+  drawCurve();
+}
+
+function updateRo(i,v){
+  const el=document.getElementById('ro'+i);
+  if(!el) return;
+  el.textContent=(v>=0?'+':'')+v.toFixed(1);
+  el.className='readout'+(v>0.1?' pos':v<-0.1?' neg':'');
+}
+
+// ── Volume ──
+function setVol(pct,snd=true){
+  const v=parseFloat(pct);
+  document.getElementById('vol').value=v;
+  document.getElementById('vol-val').textContent=Math.round(v)+'%';
+  if(snd) send({type:'set_volume',value:v/100});
+}
+
+// ── Bypass ──
+function toggleBypass(){
+  bypass=!bypass;
+  send({type:'bypass',value:bypass});
+  updateBypassBtn();
+}
+function updateBypassBtn(){
+  const b=document.getElementById('bypass-btn');
+  b.className='pill'+(bypass?' active':'');
+  b.textContent=bypass?'BYPASSED':'BYPASS';
+}
+
+// ── Reset ──
+function resetAll(){
+  send({type:'reset'});
+  document.querySelectorAll('.pbtn').forEach(b=>b.classList.remove('on'));
+}
+
+// ── Presets ──
+function preset(name){
+  const g=PRESETS[name]; if(!g) return;
+  g.forEach((v,i)=>{
+    gains[i]=v;
+    const sl=document.getElementById('sl'+i);
+    if(sl) sl.value=v;
+    updateRo(i,v);
+    send({type:'set_gain',band:i,gain:v});
+  });
+  document.querySelectorAll('.pbtn').forEach(b=>b.classList.remove('on'));
+  event.target.classList.add('on');
+  drawCurve();
+}
+
+// ── EQ Curve ──
+function drawCurve(){
+  const canvas=document.getElementById('curve');
+  if(!canvas||!gains.length) return;
+  const wrap=canvas.parentElement;
+  const W=wrap.clientWidth, H=wrap.clientHeight;
+  const dpr=devicePixelRatio||1;
+  canvas.width=W*dpr; canvas.height=H*dpr;
+  canvas.style.width=W+'px'; canvas.style.height=H+'px';
+  const ctx=canvas.getContext('2d');
+  ctx.scale(dpr,dpr);
+  ctx.clearRect(0,0,W,H);
+
+  const pad=28, n=gains.length;
+  const uw=W-pad*2, midY=H/2, rng=18;
+
+  // grid
+  ctx.strokeStyle='rgba(108,99,255,0.08)';
+  ctx.lineWidth=1;
+  [-12,-6,0,6,12].forEach(db=>{
+    const y=midY-(db/rng)*(H/2-pad);
+    ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(W-pad,y);ctx.stroke();
+    ctx.fillStyle=db===0?'rgba(108,99,255,0.5)':'rgba(108,99,255,0.25)';
+    ctx.font=`9px IBM Plex Mono,monospace`;
+    ctx.fillText((db>=0?'+':'')+db,3,y+3);
+  });
+
+  if(n===0) return;
+
+  const pts=gains.map((g,i)=>[
+    pad+(i/(n-1))*uw,
+    midY-(g/rng)*(H/2-pad)
+  ]);
+
+  // fill
+  const grad=ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'rgba(108,99,255,0.35)');
+  grad.addColorStop(1,'rgba(108,99,255,0.02)');
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0],midY);
+  pts.forEach(([x,y])=>ctx.lineTo(x,y));
+  ctx.lineTo(pts[n-1][0],midY);
+  ctx.closePath();
+  ctx.fillStyle=grad;ctx.fill();
+
+  // line (smooth bezier)
+  ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);
+  for(let i=1;i<pts.length;i++){
+    const [px,py]=pts[i-1],[cx,cy]=pts[i],mx=(px+cx)/2;
+    ctx.bezierCurveTo(mx,py,mx,cy,cx,cy);
+  }
+  ctx.strokeStyle='#6c63ff';ctx.lineWidth=2;ctx.stroke();
+
+  // dots
+  pts.forEach(([x,y],i)=>{
+    ctx.beginPath();ctx.arc(x,y,3.5,0,Math.PI*2);
+    ctx.fillStyle=gains[i]>0.2?'#23d18b':gains[i]<-0.2?'#ffb347':'rgba(200,200,255,0.3)';
+    ctx.fill();
+  });
+}
+
+window.addEventListener('resize',drawCurve);
+connect();
+</script>
+</body>
+</html>

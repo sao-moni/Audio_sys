@@ -1,0 +1,10 @@
+.venv
+.test_module
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+test_module/
