@@ -48,11 +48,11 @@ EQ_BANDS = [
     ("2 kHz",  2000),
     ("4 kHz",  4000),
     ("8 kHz",  8000),
-    ("16 kHz",16000),
+    ("16 kHz", 16000),
 ]
 
 BLOCK_SIZE = 512
-CHANNELS   = 2
+CHANNELS = 2
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Peaking EQ filter  (the correct way to do a graphic EQ)
@@ -63,23 +63,24 @@ CHANNELS   = 2
 # At ±G dB it boosts/cuts a band around fc with quality factor Q.
 #
 
+
 def make_peak_sos(fc: float, gain_db: float, fs: float, Q: float = 1.4):
-    A  = 10 ** (gain_db / 40.0)
+    A = 10 ** (gain_db / 40.0)
     w0 = 2 * np.pi * fc / fs
     alpha = np.sin(w0) / (2 * Q)
-    b0 =  1 + alpha * A
+    b0 = 1 + alpha * A
     b1 = -2 * np.cos(w0)
-    b2 =  1 - alpha * A
-    a0 =  1 + alpha / A
+    b2 = 1 - alpha * A
+    a0 = 1 + alpha / A
     a1 = -2 * np.cos(w0)
-    a2 =  1 - alpha / A
+    a2 = 1 - alpha / A
     return np.array([[b0/a0, b1/a0, b2/a0, 1.0, a1/a0, a2/a0]])
 
 
 class RealtimeEQ:
     def __init__(self, bands, fs: float, channels: int):
-        self.bands    = bands
-        self.fs       = fs
+        self.bands = bands
+        self.fs = fs
         self.channels = channels
         self.gains_db = [0.0] * len(bands)
         self._rebuild_all()
@@ -87,7 +88,7 @@ class RealtimeEQ:
     def _rebuild_all(self):
         n = self.channels
         self.sos_list = []
-        self.zi_list  = []
+        self.zi_list = []
         for (_, fc), g in zip(self.bands, self.gains_db):
             fc_safe = min(fc, self.fs * 0.45)
             sos = make_peak_sos(fc_safe, g, self.fs)
@@ -98,7 +99,7 @@ class RealtimeEQ:
         self.gains_db[band_idx] = gain_db
         fc_safe = min(self.bands[band_idx][1], self.fs * 0.45)
         self.sos_list[band_idx] = make_peak_sos(fc_safe, gain_db, self.fs)
-        self.zi_list[band_idx]  = np.zeros((1, 2, self.channels))
+        self.zi_list[band_idx] = np.zeros((1, 2, self.channels))
 
     def reset_zi(self):
         for i in range(len(self.bands)):
@@ -122,25 +123,28 @@ eq: RealtimeEQ = None
 # Shared state
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 class State:
-    gains_db    = [0.0] * len(EQ_BANDS)
-    volume      = 1.0
-    bypass      = False
-    active      = True
-    peak_l      = 0.0
-    peak_r      = 0.0
-    latency_ms  = 0.0
-    input_dev   = None
-    output_dev  = None
-    stream      = None
-    error_msg   = ""
+    gains_db = [0.0] * len(EQ_BANDS)
+    volume = 1.0
+    bypass = False
+    active = True
+    peak_l = 0.0
+    peak_r = 0.0
+    latency_ms = 0.0
+    input_dev = None
+    output_dev = None
+    stream = None
+    error_msg = ""
     sample_rate = 48000
+
 
 state = State()
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Audio callback
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 def audio_callback(indata, outdata, frames, time_info, status):
     t0 = time.perf_counter()
@@ -171,13 +175,14 @@ def audio_callback(indata, outdata, frames, time_info, status):
         outdata[:, :2] = processed
         outdata[:, 2:] = 0
 
-    state.peak_l     = float(np.max(np.abs(processed[:, 0])))
-    state.peak_r     = float(np.max(np.abs(processed[:, 1])))
+    state.peak_l = float(np.max(np.abs(processed[:, 0])))
+    state.peak_r = float(np.max(np.abs(processed[:, 1])))
     state.latency_ms = (time.perf_counter() - t0) * 1000
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Device helpers
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 def list_devices():
     if not SD_AVAILABLE:
@@ -189,7 +194,8 @@ def list_devices():
     except Exception:
         return []
     for i, d in enumerate(all_devs):
-        ha_name = hostapis[d["hostapi"]]["name"] if d["hostapi"] < len(hostapis) else "?"
+        ha_name = hostapis[d["hostapi"]]["name"] if d["hostapi"] < len(
+            hostapis) else "?"
         result.append({
             "index":        i,
             "name":         d["name"],
@@ -199,7 +205,7 @@ def list_devices():
             "hostapi_name": ha_name,
             "samplerate":   int(d["default_samplerate"]),
             "is_cable_out": "cable output" in d["name"].lower(),
-            "is_cable_in":  "cable input"  in d["name"].lower(),
+            "is_cable_in":  "cable input" in d["name"].lower(),
         })
     return result
 
@@ -217,7 +223,8 @@ def find_compatible_output(in_hostapi: int, all_devs: list):
 
 def auto_select_devices():
     devs = list_devices()
-    cable = next((d for d in devs if d["is_cable_out"] and d["inputs"] > 0), None)
+    cable = next(
+        (d for d in devs if d["is_cable_out"] and d["inputs"] > 0), None)
     if not cable:
         cable = next((d for d in devs if d["inputs"] > 0), None)
     if not cable:
@@ -226,7 +233,8 @@ def auto_select_devices():
     state.input_dev = cable["index"]
     out = find_compatible_output(cable["hostapi"], devs)
     state.output_dev = out["index"] if out else None
-    print(f"[DEVICE] Input  [{cable['index']}] {cable['name']}  ({cable['hostapi_name']})")
+    print(
+        f"[DEVICE] Input  [{cable['index']}] {cable['name']}  ({cable['hostapi_name']})")
     print(f"[DEVICE] Output [{out['index'] if out else 'None'}] "
           f"{out['name'] if out else 'default'}  "
           f"({'same API ✓' if out else '?'})")
@@ -234,6 +242,7 @@ def auto_select_devices():
 # ─────────────────────────────────────────────────────────────────────────────
 # Stream management
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 def stop_stream():
     if state.stream:
@@ -254,7 +263,7 @@ def start_stream():
 
     stop_stream()
 
-    in_idx  = state.input_dev
+    in_idx = state.input_dev
     out_idx = state.output_dev
 
     if in_idx is None:
@@ -264,15 +273,15 @@ def start_stream():
 
     try:
         raw_devs = sd.query_devices()
-        in_info  = raw_devs[in_idx]
-        fs       = int(in_info["default_samplerate"])
+        in_info = raw_devs[in_idx]
+        fs = int(in_info["default_samplerate"])
         state.sample_rate = fs
 
         # Enforce same host API
         if out_idx is not None:
             out_info = raw_devs[out_idx]
             if in_info["hostapi"] != out_info["hostapi"]:
-                all_d  = list_devices()
+                all_d = list_devices()
                 compat = find_compatible_output(in_info["hostapi"], all_d)
                 if compat:
                     print(f"[WARN] Output was on a different host API — "
@@ -289,19 +298,20 @@ def start_stream():
         for i, g in enumerate(state.gains_db):
             eq.set_gain(i, g)
 
-        print(f"[AUDIO] Starting stream — in:{in_idx}  out:{out_idx}  fs:{fs}  block:{BLOCK_SIZE}")
+        print(
+            f"[AUDIO] Starting stream — in:{in_idx}  out:{out_idx}  fs:{fs}  block:{BLOCK_SIZE}")
 
         stream = sd.Stream(
-            samplerate = fs,
-            blocksize  = BLOCK_SIZE,
-            dtype      = 'float32',
-            channels   = CHANNELS,
-            device     = (in_idx, out_idx),
-            callback   = audio_callback,
-            latency    = 'low',
+            samplerate=fs,
+            blocksize=BLOCK_SIZE,
+            dtype='float32',
+            channels=CHANNELS,
+            device=(in_idx, out_idx),
+            callback=audio_callback,
+            latency='low',
         )
         stream.start()
-        state.stream    = stream
+        state.stream = stream
         state.error_msg = ""
         print("[AUDIO] Stream running ✓")
 
@@ -326,12 +336,15 @@ def _simulate_vu():
 # WebSocket
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 CLIENTS = set()
+
 
 async def broadcast(msg):
     if CLIENTS:
         data = json.dumps(msg)
         await asyncio.gather(*[c.send(data) for c in CLIENTS], return_exceptions=True)
+
 
 async def vu_pusher():
     while True:
@@ -343,6 +356,7 @@ async def vu_pusher():
             "latency": round(state.latency_ms, 2),
             "error":   state.error_msg,
         })
+
 
 async def ws_handler(ws):
     CLIENTS.add(ws)
@@ -375,14 +389,14 @@ async def ws_handler(ws):
                 state.bypass = bool(msg["value"])
 
             elif msg["type"] == "set_devices":
-                state.input_dev  = msg.get("input")
+                state.input_dev = msg.get("input")
                 state.output_dev = msg.get("output")
                 threading.Thread(target=start_stream, daemon=True).start()
 
             elif msg["type"] == "reset":
                 state.gains_db = [0.0] * len(EQ_BANDS)
-                state.volume   = 1.0
-                state.bypass   = False
+                state.volume = 1.0
+                state.bypass = False
                 if eq:
                     for i in range(len(EQ_BANDS)):
                         eq.set_gain(i, 0.0)
@@ -401,6 +415,7 @@ async def ws_handler(ws):
     finally:
         CLIENTS.discard(ws)
 
+
 async def ws_main():
     async with websockets.serve(ws_handler, "localhost", 8766):
         await vu_pusher()
@@ -411,11 +426,14 @@ async def ws_main():
 
 UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
 
+
 class SilentHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=UI_DIR, **kw)
+
     def log_message(self, *_):
         pass
+
 
 def run_http():
     with socketserver.TCPServer(("localhost", 8765), SilentHandler) as srv:
@@ -425,6 +443,7 @@ def run_http():
 # Entry point
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 if __name__ == "__main__":
     os.makedirs(UI_DIR, exist_ok=True)
 
@@ -433,8 +452,10 @@ if __name__ == "__main__":
         print("  Available audio devices:")
         for d in list_devices():
             tag = ""
-            if d["is_cable_out"]: tag = "  ← use as INPUT"
-            if d["is_cable_in"]:  tag = "  ← VB-Cable sink"
+            if d["is_cable_out"]:
+                tag = "  ← use as INPUT"
+            if d["is_cable_in"]:
+                tag = "  ← VB-Cable sink"
             print(f"  [{d['index']:2d}] {d['name'][:38]:<38} "
                   f"i={d['inputs']} o={d['outputs']} api={d['hostapi_name'][:10]}{tag}")
         print("─" * 64)
